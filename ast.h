@@ -100,7 +100,7 @@ public:
     std::string verificarContexto() override {
         std::string tipoVal = valor->verificarContexto();
         if (tipoVal == "") return "";
-        inserirSimbolo(nome, tipoVal, true); // Declaração global
+        inserirSimbolo(nome, tipoVal, true); 
         return "void";
     }
 };
@@ -122,7 +122,7 @@ public:
     std::string verificarContexto() override {
         abrirEscopo();
         for (const auto& p : params) {
-            inserirSimbolo(p, "any"); // Parâmetros locais
+            inserirSimbolo(p, "any");
         }
         std::string tipoCorpo = corpo->verificarContexto();
         fecharEscopo();
