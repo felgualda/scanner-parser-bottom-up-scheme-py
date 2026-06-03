@@ -8,6 +8,8 @@
 #include <utility>
 #include <cstdlib>
 
+extern std::vector<std::unordered_map<std::string, std::string>> tabelaSimbolos;
+
 struct DoVar {
     std::string nome;
     class Expressao* init;
@@ -61,6 +63,9 @@ public:
     virtual ~Expressao() {}
     virtual void gerarPython(int nivel) = 0;
     virtual std::string verificarContexto() = 0;
+    
+    // Novo método para resolver o erro do dynamic_cast elegantemente
+    virtual bool isComplex() { return false; } 
 };
 
 class Numero : public Expressao {
@@ -87,29 +92,13 @@ public:
     }
 };
 
-class Define : public Expressao {
-    std::string nome;
-    Expressao* valor;
-public:
-    Define(std::string n, Expressao* v) { nome = n; valor = v; }
-    void gerarPython(int nivel) override {
-        imprimirIndentacao(nivel);
-        std::cout << normalizarNome(nome) << " = ";
-        valor->gerarPython(0);
-    }
-    std::string verificarContexto() override {
-        std::string tipoVal = valor->verificarContexto();
-        if (tipoVal == "") return "";
-        inserirSimbolo(nome, tipoVal, true); 
-        return "void";
-    }
-};
-
 class Lambda : public Expressao {
+public: 
     std::vector<std::string> params;
     Expressao* corpo;
-public:
+
     Lambda(std::vector<std::string> p, Expressao* c) { params = p; corpo = c; }
+    
     void gerarPython(int nivel) override {
         std::cout << "lambda ";
         for (size_t i = 0; i < params.size(); ++i) {
@@ -119,6 +108,7 @@ public:
         std::cout << ": ";
         corpo->gerarPython(0);
     }
+    
     std::string verificarContexto() override {
         abrirEscopo();
         for (const auto& p : params) {
@@ -131,11 +121,59 @@ public:
     }
 };
 
+class Define : public Expressao {
+    std::string nome;
+    Expressao* valor;
+public:
+    Define(std::string n, Expressao* v) { nome = n; valor = v; }
+    void gerarPython(int nivel) override {
+        Lambda* lam = dynamic_cast<Lambda*>(valor);
+        if (lam) {
+            imprimirIndentacao(nivel);
+            std::cout << "def " << normalizarNome(nome) << "(";
+            for (size_t i = 0; i < lam->params.size(); ++i) {
+                std::cout << normalizarNome(lam->params[i]) << (i + 1 < lam->params.size() ? ", " : "");
+            }
+            std::cout << "):\n";
+            
+            // Usando polimorfismo em vez de dynamic_cast
+            if (lam->corpo->isComplex()) {
+                lam->corpo->gerarPython(nivel + 1);
+            } else {
+                imprimirIndentacao(nivel + 1);
+                std::cout << "return ";
+                lam->corpo->gerarPython(0);
+                std::cout << "\n";
+            }
+        } else {
+            imprimirIndentacao(nivel);
+            std::cout << normalizarNome(nome) << " = ";
+            valor->gerarPython(0);
+            std::cout << "\n";
+        }
+    }
+    std::string verificarContexto() override {
+        // 1. Pré-registra o nome com um tipo genérico para o escopo interno reconhecer
+        tabelaSimbolos.back()[nome] = "any"; 
+
+        // 2. Agora sim, avalia o corpo (as chamadas recursivas vão achar o "fatorial" na tabela!)
+        std::string tipoCorpo = valor->verificarContexto(); 
+        
+        // 3. (Opcional) Se o seu compilador exigir o tipo exato do retorno, atualize-o aqui:
+        // atualizarTipoNaTabela(nome, tipoCorpo);
+
+        return "void";
+    }
+};
+
 class LetStar : public Expressao {
     std::vector<std::pair<std::string, Expressao*>> bindings;
     Expressao* corpo;
 public:
     LetStar(std::vector<std::pair<std::string, Expressao*>> b, Expressao* c) { bindings = b; corpo = c; }
+    
+    bool isComplex() override { return true; }
+
     void gerarPython(int nivel) override {
         for (auto& b : bindings) {
             imprimirIndentacao(nivel);
@@ -143,8 +181,15 @@ public:
             b.second->gerarPython(0);
             std::cout << "\n";
         }
-        imprimirIndentacao(nivel);
-        corpo->gerarPython(nivel);
+        
+        if (corpo->isComplex()) {
+            corpo->gerarPython(nivel);
+        } else {
+            imprimirIndentacao(nivel);
+            std::cout << "return ";
+            corpo->gerarPython(0);
+            std::cout << "\n";
+        }
     }
     std::string verificarContexto() override {
         abrirEscopo();
@@ -165,18 +210,33 @@ public:
     IfBlock(Expressao* c, Expressao* v, Expressao* f = nullptr) { 
         condicao = c; casoVerdade = v; casoFalso = f; 
     }
+    
+    bool isComplex() override { return true; }
+
     void gerarPython(int nivel) override {
-        std::cout << "\n";
         imprimirIndentacao(nivel);
         std::cout << "if "; condicao->gerarPython(0); std::cout << ":\n";
-        imprimirIndentacao(nivel + 1);
-        casoVerdade->gerarPython(nivel + 1);
-        if (casoFalso) {
+        
+        if (casoVerdade->isComplex()) {
+            casoVerdade->gerarPython(nivel + 1);
+        } else {
+            imprimirIndentacao(nivel + 1);
+            std::cout << "return ";
+            casoVerdade->gerarPython(0);
             std::cout << "\n";
+        }
+        
+        if (casoFalso) {
             imprimirIndentacao(nivel);
             std::cout << "else:\n";
-            imprimirIndentacao(nivel + 1);
-            casoFalso->gerarPython(nivel + 1);
+            if (casoFalso->isComplex()) {
+                casoFalso->gerarPython(nivel + 1);
+            } else {
+                imprimirIndentacao(nivel + 1);
+                std::cout << "return ";
+                casoFalso->gerarPython(0);
+                std::cout << "\n";
+            }
         }
     }
     std::string verificarContexto() override {
@@ -198,6 +258,9 @@ public:
     DoLoop(std::vector<DoVar> v, Expressao* cp, Expressao* r, Expressao* c) {
         vars = v; condParada = cp; retorno = r; corpo = c;
     }
+    
+    bool isComplex() override { return true; }
+
     void gerarPython(int nivel) override {
         for (auto& v : vars) {
             imprimirIndentacao(nivel);
@@ -205,18 +268,27 @@ public:
             v.init->gerarPython(0);
             std::cout << "\n";
         }
+        
         imprimirIndentacao(nivel);
         std::cout << "while not ("; condParada->gerarPython(0); std::cout << "):\n";
-        corpo->gerarPython(nivel + 1);
-        std::cout << "\n";
+        
+        if (corpo->isComplex()) {
+            corpo->gerarPython(nivel + 1);
+        } else {
+            imprimirIndentacao(nivel + 1);
+            corpo->gerarPython(0);
+            std::cout << "\n";
+        }
+        
         for (auto& v : vars) {
             imprimirIndentacao(nivel + 1);
             std::cout << normalizarNome(v.nome) << " = ";
             v.step->gerarPython(0);
             std::cout << "\n";
         }
+        
         imprimirIndentacao(nivel);
-        std::cout << "return "; retorno->gerarPython(0);
+        std::cout << "return "; retorno->gerarPython(0); std::cout << "\n";
     }
     std::string verificarContexto() override {
         abrirEscopo();
@@ -243,6 +315,10 @@ public:
     GenericCall(std::string n, std::vector<Expressao*> a) { nome = n; args = a; }
     void gerarPython(int nivel) override {
         std::string op = normalizarNome(nome);
+        
+        // Converte o operador de igualdade do Scheme para Python
+        if (op == "=") op = "==";
+
         if (op == "+" || op == "-" || op == "*" || op == "/" || 
             op == "<" || op == ">" || op == "<=" || op == ">=" || op == "==") {
             if (args.size() == 2) {
@@ -302,6 +378,15 @@ public:
                 }
             }
             return "boolean";
+        }
+
+        if (nome != "print" && nome != "display") { 
+            std::string tipoFunc = buscarTipo(nome);
+            if (tipoFunc == "") {
+                std::cerr << "ERRO SEMANTICO (Linha " << linha << ", Coluna " << coluna 
+                          << "): Funcao '" << nome << "' nao foi declarada.\n";
+                return "";
+            }
         }
 
         return "any"; 
