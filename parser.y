@@ -3,18 +3,18 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
-#include <unordered_set>
+#include <unordered_map>
 
 extern int yylex();
 void yyerror(const char *s);
 
-std::vector<std::unordered_set<std::string>> tabelaSimbolos = {{}};
+std::vector<std::unordered_map<std::string, std::string>> tabelaSimbolos = {{}};
 %}
 
 %code requires {
     #include <string>
     #include <vector>
-    #include <unordered_set>
+    #include <unordered_map>
     #include <utility>
     #include "ast.h"
 }
@@ -29,6 +29,7 @@ std::vector<std::unordered_set<std::string>> tabelaSimbolos = {{}};
     std::vector<struct DoVar>* lista_dov;
 }
 
+%locations
 %token <valor_int> NUMERO
 %token <texto_str> IDENTIFICADOR STRING
 %token ABRE_PARENS FECHA_PARENS DEFINE IF LET_STAR LAMBDA DO
@@ -46,8 +47,22 @@ programa:
 ;
 
 lista_comandos:
-      comando { $1->gerarPython(0); std::cout << "\n"; }
-    | lista_comandos comando { $2->gerarPython(0); std::cout << "\n"; }
+      comando { 
+          if ($1->verificarContexto() != "") {
+              $1->gerarPython(0); std::cout << "\n"; 
+          } else {
+              std::cerr << ">> Erro semantico detectado. Traducao abortada.\n";
+              exit(1);
+          }
+      }
+    | lista_comandos comando { 
+          if ($2->verificarContexto() != "") {
+              $2->gerarPython(0); std::cout << "\n"; 
+          } else {
+              std::cerr << ">> Erro semantico detectado. Traducao abortada.\n";
+              exit(1);
+          }
+      }
 ;
 
 comando: 
@@ -56,7 +71,13 @@ comando:
 
 expressao:
       NUMERO { $$ = new Numero($1); }
-    | IDENTIFICADOR { $$ = new Variavel($1); free($1); }
+      
+    | IDENTIFICADOR { 
+          $$ = new Variavel($1); 
+          $$->linha = @1.first_line; 
+          $$->coluna = @1.first_column; 
+          free($1); 
+      }
     
     | ABRE_PARENS DEFINE IDENTIFICADOR expressao FECHA_PARENS  
       { $$ = new Define($3, $4); free($3); }
@@ -79,7 +100,12 @@ expressao:
       { $$ = new DoLoop(*$4, $7, $8, $10); delete $4; }
 
     | ABRE_PARENS IDENTIFICADOR lista_exprs FECHA_PARENS
-      { $$ = new GenericCall($2, *$3); free($2); delete $3; }
+      { 
+          $$ = new GenericCall($2, *$3); 
+          $$->linha = @2.first_line; 
+          $$->coluna = @2.first_column; 
+          free($2); delete $3; 
+      }
 ;
 
 lista_id:
@@ -115,7 +141,8 @@ lista_do_vars:
 %%
 
 void yyerror(const char *s) {
-    std::cerr << "ERRO SINTATICO: " << s << std::endl;
+    std::cerr << "ERRO SINTATICO (Linha " << yylloc.first_line 
+              << ", Coluna " << yylloc.first_column << "): " << s << std::endl;
 }
 
 int main() {

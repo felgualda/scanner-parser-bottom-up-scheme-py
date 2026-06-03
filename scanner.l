@@ -1,21 +1,31 @@
+%option noyywrap
+%option yylineno
+
 %{
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <vector>
+#include <iostream>
+#include <string>
+#include <cstring>
 #include "parser.tab.h"
+
+int yycolumn = 1;
+#define YY_USER_ACTION \
+    yylloc.first_line = yylloc.last_line = yylineno; \
+    yylloc.first_column = yycolumn; \
+    yylloc.last_column = yycolumn + yyleng - 1; \
+    for(int i = 0; i < yyleng; i++) { \
+        if(yytext[i] == '\n') yycolumn = 1; \
+        else yycolumn++; \
+    }
 %}
 
-%option noyywrap
-
-DIGITO      [0-9]
-ID          [a-zA-Z_=+\-*\/<>?!][a-zA-Z0-9_\-\?\>\<\+\*\/!=]*
-ESPACO      [ \t\r\n]+
+DIGITO [0-9]
+ID     [a-zA-Z_+\-*/<>=!?-]+
+ESPACO [ \t\r\n]+
 
 %%
 
-";".*
-{ESPACO}    {  }
+";".* {  }
+{ESPACO}    { }
 
 "("         { return ABRE_PARENS; }
 ")"         { return FECHA_PARENS; }
@@ -27,8 +37,11 @@ ESPACO      [ \t\r\n]+
 "do"        { return DO; }
 
 {DIGITO}+   { yylval.valor_int = atoi(yytext); return NUMERO; }
+
 {ID}        { yylval.texto_str = strdup(yytext); return IDENTIFICADOR; }
 
-.           { printf("ERRO LEXICO: %s\n", yytext); }
+\"([^\\\"]|\\.)*\" { yylval.texto_str = strdup(yytext); return STRING; }
+
+.           { std::cerr << "ERRO LEXICO (Linha " << yylineno << ", Coluna " << yycolumn << "): Token desconhecido '" << yytext << "'\n"; }
 
 %%
