@@ -1,0 +1,6 @@
+(define (calcular_fator_errado taxa)
+    (let* ((fator (+ 1 taxa)))
+        (display fator)
+    )
+    (* 2 fator)
+)
