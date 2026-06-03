@@ -1,0 +1,6 @@
+(define (maior_idade idade)
+    (if (>= idade 18)
+        (display "maior")
+        (display "menor")
+    )
+)

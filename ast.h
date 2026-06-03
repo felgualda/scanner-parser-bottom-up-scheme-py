@@ -46,6 +46,10 @@ inline std::string buscarTipo(const std::string& nome) {
 }
 
 inline std::string normalizarNome(std::string nome) {
+    if (nome == "display") return "print";
+    
+    if (nome == "-") return "-"; 
+
     for (size_t i = 0; i < nome.length(); ++i) {
         if (nome[i] == '-') nome[i] = '_';
     }
@@ -73,6 +77,20 @@ public:
     Numero(int v) { valor = v; }
     void gerarPython(int nivel) override { std::cout << valor; }
     std::string verificarContexto() override { return "number"; } 
+};
+
+class StringNode : public Expressao {
+    std::string valor;
+public:
+    StringNode(std::string v) { valor = v; }
+    
+    void gerarPython(int nivel) override { 
+        std::cout << valor ; 
+    }
+    
+    std::string verificarContexto() override { 
+        return "string"; 
+    } 
 };
 
 class Variavel : public Expressao {

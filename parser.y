@@ -58,7 +58,7 @@ programa:
                 cmd->gerarPython(0); 
                 std::cout << "\n";
             }
-            std::cout << "\n# >> Traducao concluida com sucesso!\n";
+            std::cout << "\n# Traduzido de scheme para python.\n";
         } else {
             std::cerr << ">> Erro semantico detectado. Traducao abortada sem gerar codigo.\n";
             exit(1);
@@ -84,6 +84,8 @@ comando:
 
 expressao:
       NUMERO { $$ = new Numero($1); }
+
+    | STRING { $$ = new StringNode($1); free($1); }
       
     | IDENTIFICADOR { 
           $$ = new Variavel($1); 
