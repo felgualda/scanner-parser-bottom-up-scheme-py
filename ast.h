@@ -64,7 +64,6 @@ public:
     virtual void gerarPython(int nivel) = 0;
     virtual std::string verificarContexto() = 0;
     
-    // Novo método para resolver o erro do dynamic_cast elegantemente
     virtual bool isComplex() { return false; } 
 };
 
@@ -136,7 +135,6 @@ public:
             }
             std::cout << "):\n";
             
-            // Usando polimorfismo em vez de dynamic_cast
             if (lam->corpo->isComplex()) {
                 lam->corpo->gerarPython(nivel + 1);
             } else {
@@ -152,16 +150,27 @@ public:
             std::cout << "\n";
         }
     }
-    std::string verificarContexto() override {
-        // 1. Pré-registra o nome com um tipo genérico para o escopo interno reconhecer
+std::string verificarContexto() override {
         tabelaSimbolos.back()[nome] = "any"; 
 
-        // 2. Agora sim, avalia o corpo (as chamadas recursivas vão achar o "fatorial" na tabela!)
-        std::string tipoCorpo = valor->verificarContexto(); 
+        Lambda* lam = dynamic_cast<Lambda*>(valor);
+        if (lam) {
+            tabelaSimbolos.push_back(std::unordered_map<std::string, std::string>());
+            
+            for (const auto& param : lam->params) {
+                tabelaSimbolos.back()[param] = "any";
+            }
+            
+            std::string tipoCorpo = lam->corpo->verificarContexto();
+            
+            tabelaSimbolos.pop_back();
+            
+            if (tipoCorpo == "") return "";
+        } else {
+            std::string tipoValor = valor->verificarContexto();
+            if (tipoValor == "") return "";
+        }
         
-        // 3. (Opcional) Se o seu compilador exigir o tipo exato do retorno, atualize-o aqui:
-        // atualizarTipoNaTabela(nome, tipoCorpo);
-
         return "void";
     }
 };
@@ -316,7 +325,6 @@ public:
     void gerarPython(int nivel) override {
         std::string op = normalizarNome(nome);
         
-        // Converte o operador de igualdade do Scheme para Python
         if (op == "=") op = "==";
 
         if (op == "+" || op == "-" || op == "*" || op == "/" || 

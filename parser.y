@@ -46,15 +46,13 @@ programa:
     lista_comandos { 
         bool semantica_valida = true;
 
-        // PASSO 1: Verifica o contexto e tipo de ABSOLUTAMENTE TUDO primeiro
         for (class Expressao* cmd : *$1) {
             if (cmd->verificarContexto() == "") {
                 semantica_valida = false;
-                break; // Achou um erro, para a checagem
+                break; 
             }
         }
 
-        // PASSO 2: So gera o codigo se o arquivo inteiro for semanticamente perfeito
         if (semantica_valida) {
             for (class Expressao* cmd : *$1) {
                 cmd->gerarPython(0); 
@@ -65,7 +63,7 @@ programa:
             std::cerr << ">> Erro semantico detectado. Traducao abortada sem gerar codigo.\n";
             exit(1);
         }
-        delete $1; // Limpa o vetor temporario
+        delete $1;
     }
 ;
 
@@ -94,14 +92,11 @@ expressao:
           free($1); 
       }
     
-    /* Define padrão para variáveis: (define x 10) */
     | ABRE_PARENS DEFINE IDENTIFICADOR expressao FECHA_PARENS  
       { $$ = new Define($3, $4); free($3); }
 
-    /* NOVO - Define para funções: (define (SugarFunc args) corpo) */
     | ABRE_PARENS DEFINE ABRE_PARENS IDENTIFICADOR lista_id FECHA_PARENS expressao FECHA_PARENS
       {
-          // Transforma açúcar sintático de função em (define ID (lambda (args) expressao))
           Expressao* funcao_lambda = new Lambda(*$5, $7);
           $$ = new Define($4, funcao_lambda);
           free($4);
