@@ -1,3 +1,6 @@
-(define (teste_escopo n)
-    (+ n x)
+(define (calcula_total_errado preco)
+    (let* ((taxa 0.15))
+        (display "Taxa configurada")
+    )
+    (+ preco (* preco taxa))
 )

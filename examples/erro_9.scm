@@ -1,0 +1,7 @@
+(define (processa_lote_errado unidades peso_item)
+    (let* ((total (* acumulado multiplicador))
+           (multiplicador 4)
+           (acumulado (* unidades peso_item)))
+        (display total)
+    )
+)

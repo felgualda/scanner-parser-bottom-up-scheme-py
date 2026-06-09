@@ -1,0 +1,6 @@
+(define (erro_inicializacao x)
+    (let* ((total (* x fator))
+           (fator 5))
+        (display total)
+    )
+)
