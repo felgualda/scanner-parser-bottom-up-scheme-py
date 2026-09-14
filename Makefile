@@ -32,8 +32,8 @@ test: $(OUTPUT)
 	@for file in $(TEST_FILES); do \
 		echo "\n--------------------------------------------------"; \
 		echo "Testando: $$file"; \
-		echo "Executando: ./$(OUTPUT) < $$file"; \
-		./$(OUTPUT) < $$file; \
+		echo "Executando: ./$(OUTPUT) < $$file > saida.py"; \
+		./$(OUTPUT) < $$file > saida.py; \
 		echo "--------------------------------------------------"; \
 		echo "Pressione ENTER para o proximo teste..."; \
 		read _ ; \
